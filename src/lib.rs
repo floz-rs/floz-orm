@@ -37,7 +37,7 @@ pub use value::Value;
 pub use error::FlozError;
 pub use column::{Column, AnyColumn};
 pub use expr::{Expr, OrderExpr, OrderDirection};
-pub use db::{Db, Tx, Executor};
+pub use db::{Db, Tx, Executor, FlozRowBound};
 pub use query::select::SelectQuery;
 pub use query::insert::{InsertQuery, InsertManyQuery};
 pub use query::update::UpdateQuery;

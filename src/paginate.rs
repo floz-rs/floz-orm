@@ -4,7 +4,7 @@
 
 use std::marker::PhantomData;
 
-use sqlx::postgres::PgRow;
+use crate::db::FlozRowBound;
 
 use crate::db::Executor;
 use crate::error::FlozError;
@@ -111,7 +111,7 @@ impl<T> PaginateQuery<T> {
     /// Execute the paginated query: runs a COUNT then a SELECT.
     pub async fn execute(self, db: &impl Executor) -> Result<Paginated<T>, FlozError>
     where
-        T: Send + Unpin + for<'r> sqlx::FromRow<'r, PgRow>,
+        T: Send + Unpin + FlozRowBound,
     {
         let quoted = quote_table(&self.table);
         let offset = (self.page - 1) * self.per_page;

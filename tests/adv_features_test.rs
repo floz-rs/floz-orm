@@ -1,3 +1,5 @@
+#![cfg(feature = "postgres")]
+
 use chrono::Utc;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::env;
@@ -61,7 +63,7 @@ async fn get_db() -> Option<Db> {
 
     setup_schema(&pool).await;
 
-    Some(floz_orm::Db::from_pool(pool))
+    Some(floz_orm::Db::from_pg_pool(pool))
 }
 
 async fn setup_schema(pool: &PgPool) {

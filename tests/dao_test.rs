@@ -49,7 +49,7 @@ async fn crud_full_lifecycle() {
     db.execute_raw("DELETE FROM xql_test_employees", vec![]).await.unwrap();
 
     // CREATE
-    let mut emp = Employee {
+    let emp = Employee {
         name: "Alice".to_string(),
         email: "alice@example.com".to_string(),
         age: Some(30),

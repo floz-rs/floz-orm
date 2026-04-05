@@ -235,7 +235,7 @@ fn array_columns() {
 
 // ── Test: JSON and Enum types ──
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::Type)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::Type, utoipa::ToSchema)]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 pub enum Status {
     Active,

@@ -1,6 +1,6 @@
 [package]
 name = "floz-orm"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "A lightweight, typesafe Rust ORM — unifying DAO and DSL from a single schema"
 authors = ["Floz Team"]

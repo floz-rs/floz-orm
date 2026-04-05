@@ -26,6 +26,7 @@ pub struct Tx {
 
 impl Tx {
     /// Commit the transaction.
+    #[allow(unreachable_patterns)]
     pub async fn commit(mut self) -> Result<(), FlozError> {
         match &self.inner {
             #[cfg(feature = "postgres")]
@@ -38,12 +39,14 @@ impl Tx {
                 let mut c = conn.lock().await;
                 sqlx::query("COMMIT").execute(&mut **c).await?;
             }
+            _ => unreachable!("no database backend enabled"),
         }
         self.committed = true;
         Ok(())
     }
 
     /// Explicitly rollback the transaction.
+    #[allow(unreachable_patterns)]
     pub async fn rollback(self) -> Result<(), FlozError> {
         match &self.inner {
             #[cfg(feature = "postgres")]
@@ -56,17 +59,20 @@ impl Tx {
                 let mut c = conn.lock().await;
                 sqlx::query("ROLLBACK").execute(&mut **c).await?;
             }
+            _ => unreachable!("no database backend enabled"),
         }
         Ok(())
     }
 
     /// Adjust SQL placeholder syntax for the current backend.
+    #[allow(unreachable_patterns)]
     pub(crate) fn adjust_sql(&self, sql: &str) -> String {
         match &self.inner {
             #[cfg(feature = "postgres")]
             TxInner::Postgres(_) => sql.to_string(),
             #[cfg(feature = "sqlite")]
             TxInner::Sqlite(_) => replace_pg_placeholders(sql),
+            _ => unreachable!("no database backend enabled"),
         }
     }
 }

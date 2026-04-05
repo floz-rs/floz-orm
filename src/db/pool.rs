@@ -98,6 +98,7 @@ impl Db {
     }
 
     /// Begin a new transaction.
+    #[allow(unreachable_patterns)]
     pub async fn begin(&self) -> Result<Tx, FlozError> {
         match &self.inner {
             #[cfg(feature = "postgres")]
@@ -118,16 +119,19 @@ impl Db {
                     committed: false,
                 })
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
     /// Adjust SQL placeholder syntax for the current backend.
+    #[allow(unreachable_patterns)]
     pub(crate) fn adjust_sql(&self, sql: &str) -> String {
         match &self.inner {
             #[cfg(feature = "postgres")]
             DbInner::Postgres(_) => sql.to_string(),
             #[cfg(feature = "sqlite")]
             DbInner::Sqlite(_) => replace_pg_placeholders(sql),
+            _ => unreachable!("no database backend enabled"),
         }
     }
 }

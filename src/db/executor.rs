@@ -116,6 +116,7 @@ macro_rules! bind_params {
 // ═══════════════════════════════════════════════════════════════
 
 impl Executor for Db {
+    #[allow(unreachable_patterns)]
     async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, FlozError> {
         let sql = self.adjust_sql(sql);
         match &self.inner {
@@ -131,9 +132,11 @@ impl Executor for Db {
                 let result = query.execute(pool).await?;
                 Ok(result.rows_affected())
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_all<T>(&self, sql: &str, params: Vec<Value>) -> Result<Vec<T>, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
@@ -150,9 +153,11 @@ impl Executor for Db {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
                 Ok(query.fetch_all(pool).await?)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_one<T>(&self, sql: &str, params: Vec<Value>) -> Result<T, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
@@ -175,9 +180,11 @@ impl Executor for Db {
                     .await?
                     .ok_or(FlozError::NotFound)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_optional<T>(
         &self,
         sql: &str,
@@ -198,6 +205,7 @@ impl Executor for Db {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
                 Ok(query.fetch_optional(pool).await?)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 }
@@ -207,6 +215,7 @@ impl Executor for Db {
 // ═══════════════════════════════════════════════════════════════
 
 impl Executor for Tx {
+    #[allow(unreachable_patterns)]
     async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, FlozError> {
         let sql = self.adjust_sql(sql);
         match &self.inner {
@@ -224,9 +233,11 @@ impl Executor for Tx {
                 let result = query.execute(&mut **c).await?;
                 Ok(result.rows_affected())
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_all<T>(&self, sql: &str, params: Vec<Value>) -> Result<Vec<T>, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
@@ -245,9 +256,11 @@ impl Executor for Tx {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
                 Ok(query.fetch_all(&mut **c).await?)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_one<T>(&self, sql: &str, params: Vec<Value>) -> Result<T, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
@@ -272,9 +285,11 @@ impl Executor for Tx {
                     .await?
                     .ok_or(FlozError::NotFound)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 
+    #[allow(unreachable_patterns)]
     async fn fetch_optional<T>(
         &self,
         sql: &str,
@@ -297,6 +312,7 @@ impl Executor for Tx {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
                 Ok(query.fetch_optional(&mut **c).await?)
             }
+            _ => unreachable!("no database backend enabled"),
         }
     }
 }

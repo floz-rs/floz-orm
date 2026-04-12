@@ -1,8 +1,8 @@
 //! Integration tests for DAO CRUD methods (require DATABASE_URL).
 //!
 //! These tests verify the full roundtrip: schema! → struct → CREATE TABLE → CRUD → verify.
+extern crate floz_orm as floz;
 
-use floz_orm as floz;
 use floz_orm::Executor;
 
 fn test_url() -> Option<String> {
@@ -11,21 +11,24 @@ fn test_url() -> Option<String> {
 
 // ── Schema definition ──
 
-floz_orm::schema! {
-    model Employee("xql_test_employees") {
-        id:       integer("id").auto_increment().primary(),
-        name:     varchar("name", 100),
-        email:    text("email"),
-        age:      short("age").nullable(),
-        active:   bool("active"),
-    }
+use floz_orm::prelude::*;
+use floz_orm::types::*;
+
+#[model("floz_test_employees")]
+pub struct Employee {
+    #[col(key, auto)]
+    pub id: i32,
+    #[col(max = 100)]
+    pub name: Varchar,
+    pub email: Text,
+    pub age: Option<i16>,
+    pub active: bool,
 }
 
-floz_orm::schema! {
-    model AppendLog("xql_test_append_log") {
-        event:     text("event"),
-        timestamp: datetime("timestamp").tz(),
-    }
+#[model("floz_test_append_log")]
+pub struct AppendLog {
+    pub event: Text,
+    pub timestamp: TimestampTz,
 }
 
 // ── DAO Tests ──
@@ -37,7 +40,7 @@ async fn crud_full_lifecycle() {
 
     // Setup
     db.execute_raw(
-        "CREATE TABLE IF NOT EXISTS xql_test_employees (
+        "CREATE TABLE IF NOT EXISTS floz_test_employees (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
             email TEXT NOT NULL,
@@ -46,7 +49,7 @@ async fn crud_full_lifecycle() {
         )",
         vec![],
     ).await.unwrap();
-    db.execute_raw("DELETE FROM xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
 
     // CREATE
     let emp = Employee {
@@ -136,7 +139,7 @@ async fn crud_full_lifecycle() {
     assert_eq!(remaining.len(), 1);
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
 }
 
 #[tokio::test]
@@ -145,7 +148,7 @@ async fn crud_with_transaction() {
     let db = floz_orm::Db::connect(&url).await.unwrap();
 
     db.execute_raw(
-        "CREATE TABLE IF NOT EXISTS xql_test_employees (
+        "CREATE TABLE IF NOT EXISTS floz_test_employees (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
             email TEXT NOT NULL,
@@ -154,7 +157,7 @@ async fn crud_with_transaction() {
         )",
         vec![],
     ).await.unwrap();
-    db.execute_raw("DELETE FROM xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
 
     // Transaction + commit
     let tx = db.begin().await.unwrap();
@@ -194,7 +197,7 @@ async fn crud_with_transaction() {
     assert_eq!(found2.len(), 0);
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
 }
 
 #[tokio::test]
@@ -203,13 +206,13 @@ async fn crud_append_only_no_pk() {
     let db = floz_orm::Db::connect(&url).await.unwrap();
 
     db.execute_raw(
-        "CREATE TABLE IF NOT EXISTS xql_test_append_log (
+        "CREATE TABLE IF NOT EXISTS floz_test_append_log (
             event TEXT NOT NULL,
             timestamp TIMESTAMPTZ NOT NULL
         )",
         vec![],
     ).await.unwrap();
-    db.execute_raw("DELETE FROM xql_test_append_log", vec![]).await.unwrap();
+    db.execute_raw("DELETE FROM floz_test_append_log", vec![]).await.unwrap();
 
     // CREATE (no PK model)
     let log = AppendLog {
@@ -234,7 +237,7 @@ async fn crud_append_only_no_pk() {
     // Note: no get(), find(), save(), delete() — no primary key!
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS xql_test_append_log", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_append_log", vec![]).await.unwrap();
 }
 
 #[tokio::test]
@@ -243,7 +246,7 @@ async fn save_only_updates_dirty_fields() {
     let db = floz_orm::Db::connect(&url).await.unwrap();
 
     db.execute_raw(
-        "CREATE TABLE IF NOT EXISTS xql_test_employees (
+        "CREATE TABLE IF NOT EXISTS floz_test_employees (
             id SERIAL PRIMARY KEY,
             name VARCHAR(100) NOT NULL,
             email TEXT NOT NULL,
@@ -252,7 +255,7 @@ async fn save_only_updates_dirty_fields() {
         )",
         vec![],
     ).await.unwrap();
-    db.execute_raw("DELETE FROM xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
 
     let emp = Employee {
         name: "DirtyTest".to_string(),
@@ -276,5 +279,5 @@ async fn save_only_updates_dirty_fields() {
     assert!(refreshed.active); // unchanged
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS xql_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
 }

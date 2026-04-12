@@ -13,7 +13,7 @@ use crate::query::quote_table;
 use crate::value::Value;
 
 /// The result of a paginated query.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Paginated<T> {
     /// The items on this page.
     pub items: Vec<T>,

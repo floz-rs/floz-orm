@@ -15,7 +15,9 @@ pub use crate::Executor;
 pub use crate::Paginated;
 pub use crate::PaginateQuery;
 pub use crate::FlozHooks;
-pub use crate::schema;
+
+pub use crate::model;
+pub use crate::types::*;
 
 // Re-export commonly used external types
 pub use chrono;

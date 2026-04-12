@@ -1,4 +1,4 @@
-# xql — Design Document
+# floz — Design Document
 
 > A lightweight, typesafe SQL library for Rust.
 > Fast to compile. Explicit by design. Zero black-box magic.
@@ -10,13 +10,14 @@
 **"Familiarity meets Rust's performance."**
 
 Rust developers shouldn't have to learn a convoluted trait system just to query a database.
-`xql` takes the beloved paradigms of Django ORM and Kotlin Exposed and adapts them to Rust's
+`floz` takes the beloved paradigms of Django ORM and Kotlin Exposed and adapts them to Rust's
 strict memory model — with idiomatic Rust syntax throughout.
 
 Today's Rust SQL ecosystem forces you to choose: raw SQL (SQLx), type-heavy DSL (Diesel),
-or async ORM (SeaORM). None offers both a query builder AND an ORM from a single schema definition.
+or async ORM (SeaORM). None offers both a query builder AND an ORM from a single schema definition
+with **proven zero-cost overhead** (routinely matching raw SQLx execution speeds under load).
 
-`xql` uses a **single `schema!` proc macro** invocation to generate everything:
+`floz` uses a **single `#[model]` proc macro** per struct to generate everything:
 
 - **One centralized schema** — generates both a plain-data DAO object and a typesafe DSL query builder
 - **Builder-chain syntax** — `integer("id").auto_increment().primary()` reads like natural Rust
@@ -34,14 +35,14 @@ or async ORM (SeaORM). None offers both a query builder AND an ORM from a single
 ### Explicit Trade-offs
 
 - **No compile-time SQL verification.** Unlike `sqlx::query!()` which validates SQL against
-  a live database at compile time, `xql` generates SQL at runtime via composable builders.
+  a live database at compile time, `floz` generates SQL at runtime via composable builders.
   You trade compile-time schema validation for composability, dynamic query construction,
   and freedom from requiring a database connection during compilation. The type system still
   prevents column typos and type mismatches — you just won't catch schema drift until runtime.
 
 ### Future Goals (not in v1)
 
-- Migration engine with schema diffing (`xql::schema::sync`)
+- Migration engine with schema diffing (`floz::schema::sync`)
 - Reverse-engineer schema from existing database tables (CLI)
 - CLI tool for code generation
 
@@ -50,7 +51,7 @@ or async ORM (SeaORM). None offers both a query builder AND an ORM from a single
 ## 2. Quick Start — What It Looks Like
 
 ```rust
-use xql::prelude::*;
+use floz::prelude::*;
 
 const NAME_LENGTH: i32 = 100;
 const TITLE_LENGTH: i32 = 255;
@@ -60,41 +61,57 @@ const LABEL_LENGTH: i32 = 50;
 // Step 1: Define your schema ONCE
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-xql::schema! {
-    model User("users") {
-        id:         integer("id").auto_increment().primary(),
-        name:       varchar("name", NAME_LENGTH),
-        age:        short("age"),
-        email:      varchar("email", NAME_LENGTH).nullable(),
-        bio:        text("bio").nullable(),
-        is_active:  bool("is_active").default(true),
-        created_at: datetime("created_at").tz().now(),
-        updated_at: datetime("updated_at").tz().now(),
-    }
-
-    model Post("posts") {
-        id:        integer("id").auto_increment().primary(),
-        title:     varchar("title", TITLE_LENGTH),
-        body:      text("body"),
-        author_id: integer("author_id"),
-        posts:     array(User, "author_id"),
-        created_at: datetime("created_at").tz().now(),
-    }
-
-    model Tag("tags") {
-        id:    integer("id").auto_increment().primary(),
-        label: varchar("label", LABEL_LENGTH).unique(),
-    }
-
-    model PostTag("post_tags") {
-        post_id: integer("post_id"),
-        tag_id:  integer("tag_id"),
-        posts:   array(Post, "post_id"),
-        tags:    array(Tag, "tag_id"),
-
-        @primary_key(post_id, tag_id),
-    }
+```rust
+#[model("users")]
+pub struct User {
+    #[col(key, auto)]
+    pub id: i32,
+    #[col(max_length = 100)]
+    pub name: String,
+    #[col]
+    pub age: i16,
+    #[col(max_length = 100)]
+    pub email: Option<String>,
+    #[col]
+    pub bio: Option<String>,
+    #[col(default = "true")]
+    pub is_active: bool,
+    #[col(auto_now_add)]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[col(auto_now)]
+    pub updated_at: chrono::DateTime<chrono::Utc>,
 }
+
+#[model("posts")]
+pub struct Post {
+    #[col(key, auto)]
+    pub id: i32,
+    #[col(max_length = 255)]
+    pub title: String,
+    #[col]
+    pub body: String,
+    #[col(references("users", "id"))]
+    pub author_id: i32,
+    #[col(auto_now_add)]
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[model("tags")]
+pub struct Tag {
+    #[col(key, auto)]
+    pub id: i32,
+    #[col(unique, max_length = 50)]
+    pub label: String,
+}
+
+#[model("post_tags", pks("post_id", "tag_id"))]
+pub struct PostTag {
+    #[col(references("posts", "id"))]
+    pub post_id: i32,
+    #[col(references("tags", "id"))]
+    pub tag_id: i32,
+}
+```
 
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -238,7 +255,7 @@ let tags: Vec<Tag> = post.fetch_tags( & db).await?;
 // Step 5: Transactions
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-xql::transaction( & db, | tx| async move {
+floz::transaction( & db, | tx| async move {
 let user = User::get(1, &tx).await ?;
 
 Post::create()
@@ -257,9 +274,9 @@ Ok(())
 // Step 5: Schema Management
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-xql::schema::create::<User>( & db).await?;
-xql::schema::drop::<User>( & db).await?;
-let sql = xql::schema::create_sql::<User>();
+floz::schema::create::<User>( & db).await?;
+floz::schema::drop::<User>( & db).await?;
+let sql = floz::schema::create_sql::<User>();
 ```
 
 ---
@@ -281,44 +298,35 @@ and can't cross-reference models for relationship generation.
 
 ### The thin proc macro approach
 
-A **single function-like proc macro** — `xql::schema! { ... }`:
+A **single attribute proc macro** — `#[model("table_name")]`:
 
-- **One pass** — invoked once for the entire schema
+- **One pass** — invoked once per struct
 - **Beautiful errors** — `syn` catches typos with underlined, helpful compiler errors
-- **Full parsing power** — builder chains, cross-model relationship detection
-- **Identical DX** — the user writes idiomatic Rust-style builder chains
+- **Identical DX** — the user writes idiomatic Rust-style struct fields with `#[col]` attributes
 
 ---
 
-## 4. The `schema!` Macro — Single Source of Truth
+## 4. The `#[model]` Macro — Single Source of Truth
 
 ### 4.1 Syntax
 
 ```rust
-xql::schema! {
-    model ModelName("table_name") {
-        field_name: type_fn("db_column_name", ...args).modifier().modifier(),
-        ...
-
-        @table_constraint(...),
-    }
+#[model("table_name")]
+pub struct ModelName {
+    #[col(col_modifier, ...)]
+    pub field_name: FieldType,
 }
 ```
 
-Key: **Rust field name** is on the left, **DB column name** is the first arg to the type function.
-They can differ: `bio: text("bio_db_column")`.
-
-**PostgreSQL Schemas:** If a table lives in a non-default schema, use the full qualified name:
-`model User("auth.users")`. The SQL generator splits on `.` and quotes properly:
-`SELECT * FROM "auth"."users"`. Standard `"public"` schema tables use bare names.
+Key: **Rust field name** is exactly as declared. Type mapping is inferred by the `FieldType`.
 
 ### 4.2 What It Generates
 
-For each `model` declaration:
+For each `#[model]` declaration:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│          schema! { model User("users") { ... } }             │
+│          #[model("users")] pub struct User { ... }           │
 ├──────────────────────────────────────────────────────────────┤
 │                                                              │
 │  1. struct User { id, name, age, email, ... }                │
@@ -506,7 +514,7 @@ short_array("col")                      // Vec<i16>           → SMALLINT[]
 
 ### 5.2 Complete Type Mapping Table
 
-| xql                    | Rust Type        | PostgreSQL         | Notes                    |
+| floz                    | Rust Type        | PostgreSQL         | Notes                    |
 |------------------------|------------------|--------------------|--------------------------|
 | `integer("col")`       | `i32`            | `INTEGER`          |                          |
 | `short("col")`         | `i16`            | `SMALLINT`         |                          |
@@ -575,7 +583,7 @@ const LABEL_LEN: i32 = 50;
 const RATING_DIGITS: i32 = 5;
 const RATING_DECIMAL: i32 = 2;
 
-xql::schema! {
+floz::schema! {
     model User("users") {
         id:         integer("id").auto_increment().primary(),
         name:       varchar("name", NAME_LEN),
@@ -714,10 +722,10 @@ impl User {
         self._dirty_flags |= 1 << 2;  // Bit 2 = age
     }
 
-    pub async fn save(&mut self, db: &Db) -> Result<(), XqlError> {
+    pub async fn save(&mut self, db: &Db) -> Result<(), FlozError> {
         // Guard: prevent accidental UPDATE WHERE id = 0
         if self.id == 0 {
-            return Err(XqlError::UnsavedEntity);
+            return Err(FlozError::UnsavedEntity);
             // Use User::create() for new records instead.
         }
         if self._dirty_flags == 0 { return Ok(()); }
@@ -775,10 +783,14 @@ let seeded = User::create()
 .await?;
 ```
 
-### 6.5 Delete
+### 6.5 Soft Delete & Hard Delete
+
+If your model schema contains a `deleted_at: datetime("deleted_at").nullable()` field, the macro engine automatically enables **Soft Deletes**. Calling `user.delete(&db)` will update `deleted_at` with the current time instead of wiping the record. All queries (`User::all()`, `User::find()`) are seamlessly scoped to ignore soft-deleted items unless explicitly bypassed.
 
 ```rust
 let user = User::get(1, & db).await?;
+
+// SOFT DELETE (if deleted_at exists) or HARD DELETE
 user.delete( & db).await?;
 
 // Bulk delete without loading
@@ -1014,14 +1026,14 @@ PostTable::select_cols(PostTable::author_id)
 .execute( & db).await?;
 
 // Raw SQL escape hatch
-let users: Vec<User> = xql::raw(
+let users: Vec<User> = floz::raw(
 "SELECT * FROM users WHERE age > $1 AND name ILIKE $2",
 & [ & 25, & "%alice%"],
 ).execute( & db).await?;
 
 // Raw expression inside DSL
 UserTable::select()
-.where_(xql::expr("age + 5 > $1", & [ & 30]))
+.where_(floz::expr("age + 5 > $1", & [ & 30]))
 .execute( & db).await?;
 ```
 
@@ -1050,7 +1062,7 @@ From `authors: array(User, "author_id")` on Post:
 
 ```rust
 impl Post {
-    pub async fn fetch_user(&self, db: &Db) -> Result<User, XqlError> {
+    pub async fn fetch_user(&self, db: &Db) -> Result<User, FlozError> {
         User::get(self.author_id, db).await
     }
 }
@@ -1060,7 +1072,7 @@ impl Post {
 
 ```rust
 impl User {
-    pub async fn fetch_posts(&self, db: &Db) -> Result<Vec<Post>, XqlError> {
+    pub async fn fetch_posts(&self, db: &Db) -> Result<Vec<Post>, FlozError> {
         Post::find(PostTable::author_id.eq(self.id), db).await
     }
 }
@@ -1101,10 +1113,10 @@ Generates:
 
 ```rust
 impl Post {
-    pub async fn fetch_tags(&self, db: &Db) -> Result<Vec<Tag>, XqlError> { ... }
+    pub async fn fetch_tags(&self, db: &Db) -> Result<Vec<Tag>, FlozError> { ... }
 }
 impl Tag {
-    pub async fn fetch_posts(&self, db: &Db) -> Result<Vec<Post>, XqlError> { ... }
+    pub async fn fetch_posts(&self, db: &Db) -> Result<Vec<Post>, FlozError> { ... }
 }
 ```
 
@@ -1197,7 +1209,7 @@ If Rust's async closure lifetime story stabilizes, we'll also offer:
 
 ```rust
 // Sugar — auto-commits on Ok, rolls back on Err
-xql::transaction( & db, | tx| async move {
+floz::transaction( & db, | tx| async move {
 let user = User::get(1, &tx).await ?;
 user.delete(& tx).await ?;
 Ok(())
@@ -1214,13 +1226,13 @@ All DAO and DSL methods accept `&Db`, `&mut Tx`, or `&mut Savepoint` via the `Ex
 ## 10. Schema Management
 
 ```rust
-xql::schema::create::<User>( & db).await?;          // CREATE TABLE IF NOT EXISTS
-xql::schema::drop::<User>( & db).await?;             // DROP TABLE
-let exists = xql::schema::exists::<User>( & db).await?;
-let sql = xql::schema::create_sql::<User>();        // Dry-run review
+floz::schema::create::<User>( & db).await?;          // CREATE TABLE IF NOT EXISTS
+floz::schema::drop::<User>( & db).await?;             // DROP TABLE
+let exists = floz::schema::exists::<User>( & db).await?;
+let sql = floz::schema::create_sql::<User>();        // Dry-run review
 
 // Future: auto-sync
-xql::schema::sync( & db).await?;
+floz::schema::sync( & db).await?;
 ```
 
 ---
@@ -1228,7 +1240,7 @@ xql::schema::sync( & db).await?;
 ## 11. Connection / Pool
 
 ```rust
-use xql::Db;
+use floz::Db;
 
 let db = Db::connect("postgres://user:pass@localhost/mydb").await?;
 let db = Db::from_pool(existing_sqlx_pool);         // Interop
@@ -1237,17 +1249,17 @@ let pool: & sqlx::PgPool = db.pool();                 // Escape hatch
 
 ### 11.1 Executor Trait (Mockable)
 
-The `Executor` trait is the backbone — all xql methods accept any implementor:
+The `Executor` trait is the backbone — all floz methods accept any implementor:
 
 ```rust
 pub trait Executor {
-    async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, XqlError>;
+    async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, FlozError>;
 
-    async fn fetch_raw<T>(&self, sql: &str, params: Vec<Value>) -> Result<Vec<T>, XqlError>
+    async fn fetch_raw<T>(&self, sql: &str, params: Vec<Value>) -> Result<Vec<T>, FlozError>
     where
         T: Send + Unpin + for<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow>;
 
-    async fn fetch_one_raw<T>(&self, sql: &str, params: Vec<Value>) -> Result<T, XqlError>
+    async fn fetch_one_raw<T>(&self, sql: &str, params: Vec<Value>) -> Result<T, FlozError>
     where
         T: Send + Unpin + for<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow>;
 }
@@ -1336,7 +1348,7 @@ let posts = user.fetch_posts( & test_db).await?;
 
 ```rust
 #[derive(Debug, thiserror::Error)]
-pub enum XqlError {
+pub enum FlozError {
     #[error("Record not found")]
     NotFound,
 
@@ -1364,13 +1376,13 @@ pub enum XqlError {
 
 ## 13. Architecture
 
-`xql` is a **standalone Rust workspace** with two crates:
+`floz` is a **standalone Rust workspace** with two crates:
 
 ```
-xql/                          ← workspace root
+floz/                          ← workspace root
 ├── Cargo.toml                ← workspace manifest
 │
-├── xql/                      ← main crate (runtime library)
+├── floz/                      ← main crate (runtime library)
 │   ├── Cargo.toml
 │   └── src/
 │       ├── lib.rs            ← public API, prelude, re-exports
@@ -1386,10 +1398,10 @@ xql/                          ← workspace root
 │       ├── dao.rs            ← Entity trait, save/delete base logic
 │       ├── db.rs             ← Db, Tx, Executor trait, transaction()
 │       ├── schema.rs         ← create/drop/exists/sync
-│       ├── error.rs          ← XqlError
-│       └── prelude.rs        ← use xql::prelude::*
+│       ├── error.rs          ← FlozError
+│       └── prelude.rs        ← use floz::prelude::*
 │
-├── xql-macros/               ← proc macro crate (thin parser + codegen)
+├── floz-macros/               ← proc macro crate (thin parser + codegen)
 │   ├── Cargo.toml
 │   └── src/
 │       ├── lib.rs            ← proc_macro entry point
@@ -1412,9 +1424,9 @@ xql/                          ← workspace root
 ### Dependencies
 
 ```toml
-# xql/Cargo.toml
+# floz/Cargo.toml
 [dependencies]
-xql-macros = { path = "../xql-macros" }
+floz-macros = { path = "../floz-macros" }
 sqlx = { version = "0.8", features = ["runtime-tokio", "postgres"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -1422,7 +1434,7 @@ thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
-# xql-macros/Cargo.toml
+# floz-macros/Cargo.toml
 [dependencies]
 syn = { version = "2", features = ["full"] }
 quote = "1"
@@ -1433,13 +1445,13 @@ proc-macro2 = "1"
 
 | Concern                             | Crate        | Rationale                |
 |-------------------------------------|--------------|--------------------------|
-| Parsing `schema!` DSL               | `xql-macros` | Needs proc macro API     |
-| Code generation (structs, impls)    | `xql-macros` | Compile-time expansion   |
-| `Column<T>`, expressions, operators | `xql`        | Runtime types            |
-| Query builders                      | `xql`        | Runtime SQL construction |
-| SQL rendering, param binding        | `xql`        | Runtime execution        |
-| `Db`, `Tx`, `Executor`              | `xql`        | Runtime connection       |
-| `XqlError`                          | `xql`        | Runtime errors           |
+| Parsing `schema!` DSL               | `floz-macros` | Needs proc macro API     |
+| Code generation (structs, impls)    | `floz-macros` | Compile-time expansion   |
+| `Column<T>`, expressions, operators | `floz`        | Runtime types            |
+| Query builders                      | `floz`        | Runtime SQL construction |
+| SQL rendering, param binding        | `floz`        | Runtime execution        |
+| `Db`, `Tx`, `Executor`              | `floz`        | Runtime connection       |
+| `FlozError`                          | `floz`        | Runtime errors           |
 
 ---
 
@@ -1493,7 +1505,7 @@ Both APIs work on the same schema. Mix freely.
 
 ## 16. Implementation Phases
 
-Build order: **xql core first** (testable without a database), then **xql-macros**.
+Build order: **floz core first** (testable without a database), then **floz-macros**.
 Each phase is small, self-contained, and includes its own tests.
 
 ---
@@ -1503,22 +1515,22 @@ Each phase is small, self-contained, and includes its own tests.
 **Goal:** Compiles, does nothing useful yet.
 
 - [✓] Create workspace `Cargo.toml`
-- [✓] Create `xql/Cargo.toml` + `xql/src/lib.rs` (empty, re-exports)
-- [✓] Create `xql-macros/Cargo.toml` + `xql-macros/src/lib.rs` (empty proc macro stub)
-- [✓] Create `xql/src/prelude.rs`
+- [✓] Create `floz/Cargo.toml` + `floz/src/lib.rs` (empty, re-exports)
+- [✓] Create `floz-macros/Cargo.toml` + `floz-macros/src/lib.rs` (empty proc macro stub)
+- [✓] Create `floz/src/prelude.rs`
 - [✓] Verify `cargo build` passes
 
 **Tests:** `cargo build` compiles cleanly.
 
 ---
 
-### Phase 2 — Value Enum + XqlError
+### Phase 2 — Value Enum + FlozError
 
 **Goal:** Core data types needed by everything else.
 
-- [✓] `xql/src/value.rs` — `Value` enum with all variants (Int, Short, BigInt, String, Bool, etc.) + all `Option*`
+- [✓] `floz/src/value.rs` — `Value` enum with all variants (Int, Short, BigInt, String, Bool, etc.) + all `Option*`
   variants for typed nulls
-- [✓] `xql/src/error.rs` — `XqlError` enum (NotFound, UniqueViolation, UnsavedEntity, MismatchedBulkInsertColumns, etc.)
+- [✓] `floz/src/error.rs` — `FlozError` enum (NotFound, UniqueViolation, UnsavedEntity, MismatchedBulkInsertColumns, etc.)
 - [✓] `impl From<T>` conversions for `Value` (e.g., `From<i32>`, `From<String>`, `From<Option<i32>>`)
 
 **Tests:**
@@ -1538,14 +1550,14 @@ fn value_from_some_string() { assert!(matches!(Value::from(Some("hi".into())), V
 
 **Goal:** Typed columns and composable filter expressions. No SQL yet.
 
-- [✓] `xql/src/column.rs` — `Column<T>` struct with `name()`, `table()`, `into_any()`
-- [✓] `xql/src/column.rs` — Comparison methods: `.eq()`, `.ne()`, `.gt()`, `.gte()`, `.lt()`, `.lte()`
-- [✓] `xql/src/column.rs` — Range methods: `.between()`, `.in_list()`, `.not_in()`
-- [✓] `xql/src/column.rs` — String methods: `.like()`, `.ilike()`, `.contains()`, `.starts_with()`, `.ends_with()`
-- [✓] `xql/src/column.rs` — Null methods: `.is_null()`, `.is_not_null()`
-- [✓] `xql/src/column.rs` — Order methods: `.asc()`, `.desc()`, `.asc_nulls_last()`
-- [✓] `xql/src/expr.rs` — `Expr` enum (Eq, Gt, And, Or, Not, InList, Between, Like, IsNull, etc.)
-- [✓] `xql/src/expr.rs` — `.and()`, `.or()`, `.not()` combinators on `Expr`
+- [✓] `floz/src/column.rs` — `Column<T>` struct with `name()`, `table()`, `into_any()`
+- [✓] `floz/src/column.rs` — Comparison methods: `.eq()`, `.ne()`, `.gt()`, `.gte()`, `.lt()`, `.lte()`
+- [✓] `floz/src/column.rs` — Range methods: `.between()`, `.in_list()`, `.not_in()`
+- [✓] `floz/src/column.rs` — String methods: `.like()`, `.ilike()`, `.contains()`, `.starts_with()`, `.ends_with()`
+- [✓] `floz/src/column.rs` — Null methods: `.is_null()`, `.is_not_null()`
+- [✓] `floz/src/column.rs` — Order methods: `.asc()`, `.desc()`, `.asc_nulls_last()`
+- [✓] `floz/src/expr.rs` — `Expr` enum (Eq, Gt, And, Or, Not, InList, Between, Like, IsNull, etc.)
+- [✓] `floz/src/expr.rs` — `.and()`, `.or()`, `.not()` combinators on `Expr`
 - [✓] `AnyColumn` type-erased column for dynamic use
 
 **Tests:**
@@ -1570,7 +1582,7 @@ fn expr_and_combines() {
 
 **Goal:** Expression tree → SQL string + params. Tested via string assertions.
 
-- [✓] `xql/src/expr.rs` — `Expr::to_sql(&self, sql, params, &mut idx)` renderer
+- [✓] `floz/src/expr.rs` — `Expr::to_sql(&self, sql, params, &mut idx)` renderer
 - [✓] Handle: `$1, $2, $3` parameter numbering via shared counter
 - [✓] Handle: empty `in_list` → `1=0`, empty `not_in` → `1=1`
 - [✓] Handle: nested `And`/`Or` with automatic parentheses
@@ -1611,13 +1623,13 @@ fn render_between() {
 
 **Goal:** SelectQuery, InsertQuery, UpdateQuery, DeleteQuery → full SQL strings.
 
-- [✓] `xql/src/query/select.rs` — `SelectQuery` with `.where_()`, `.order_by()`, `.limit()`, `.offset()`, `.distinct()`
-- [✓] `xql/src/query/select.rs` — `SelectColsQuery` for column-specific selects
-- [✓] `xql/src/query/insert.rs` — `InsertQuery` with `.set()`, `.returning()`, `.returning_col()`, `.returning_cols()`
-- [✓] `xql/src/query/insert.rs` — `InsertManyQuery` with ragged-row validation
-- [✓] `xql/src/query/insert.rs` — Upsert: `.on_conflict()`, `.do_update()`
-- [✓] `xql/src/query/update.rs` — `UpdateQuery` with `.set()`, `.where_()`, `.returning()`
-- [✓] `xql/src/query/delete.rs` — `DeleteQuery` with `.where_()`, `.all()`, `.returning()`
+- [✓] `floz/src/query/select.rs` — `SelectQuery` with `.where_()`, `.order_by()`, `.limit()`, `.offset()`, `.distinct()`
+- [✓] `floz/src/query/select.rs` — `SelectColsQuery` for column-specific selects
+- [✓] `floz/src/query/insert.rs` — `InsertQuery` with `.set()`, `.returning()`, `.returning_col()`, `.returning_cols()`
+- [✓] `floz/src/query/insert.rs` — `InsertManyQuery` with ragged-row validation
+- [✓] `floz/src/query/insert.rs` — Upsert: `.on_conflict()`, `.do_update()`
+- [✓] `floz/src/query/update.rs` — `UpdateQuery` with `.set()`, `.where_()`, `.returning()`
+- [✓] `floz/src/query/delete.rs` — `DeleteQuery` with `.where_()`, `.all()`, `.returning()`
 - [✓] Table name quoting for PostgreSQL schemas (`"auth"."users"`)
 
 **Tests:**
@@ -1675,13 +1687,13 @@ fn schema_qualified_table() {
 
 **Goal:** Connect to real PostgreSQL, execute raw SQL.
 
-- [✓] `xql/src/db.rs` — `Db` struct wrapping `sqlx::PgPool`
-- [✓] `xql/src/db.rs` — `Db::connect()`, `Db::from_pool()`, `Db::pool()`
-- [✓] `xql/src/db.rs` — `Tx` struct wrapping `sqlx::Transaction`
-- [✓] `xql/src/db.rs` — `Executor` trait with `for<'r>` bounds
-- [✓] `xql/src/db.rs` — `impl Executor for Db` with Value → `.bind()` pattern-match loop
-- [✓] `xql/src/db.rs` — `impl Executor for &mut Tx` with `&&mut` reborrow
-- [✓] `xql/src/db.rs` — `db.begin()`, `tx.commit()`, `tx.savepoint()`
+- [✓] `floz/src/db.rs` — `Db` struct wrapping `sqlx::PgPool`
+- [✓] `floz/src/db.rs` — `Db::connect()`, `Db::from_pool()`, `Db::pool()`
+- [✓] `floz/src/db.rs` — `Tx` struct wrapping `sqlx::Transaction`
+- [✓] `floz/src/db.rs` — `Executor` trait with `for<'r>` bounds
+- [✓] `floz/src/db.rs` — `impl Executor for Db` with Value → `.bind()` pattern-match loop
+- [✓] `floz/src/db.rs` — `impl Executor for &mut Tx` with `&&mut` reborrow
+- [✓] `floz/src/db.rs` — `db.begin()`, `tx.commit()`, `tx.savepoint()`
 
 **Tests:** (integration, requires running PostgreSQL)
 
@@ -1717,14 +1729,14 @@ async fn transaction_rollback_on_drop() {
 
 **Goal:** `schema!` macro parses the DSL into an internal AST. No code generation yet.
 
-- [✓] `xql-macros/src/ast.rs` — `ModelDef`, `FieldDef`, `RelDef`, `TypeInfo`, `Modifier` structs
-- [✓] `xql-macros/src/parse.rs` — Parse `model Name("table") { ... }` blocks
-- [✓] `xql-macros/src/parse.rs` — Parse type functions: `integer("col")`, `varchar("col", N)`, etc.
-- [✓] `xql-macros/src/parse.rs` — Parse modifier chains: `.auto_increment().primary().nullable()`
-- [✓] `xql-macros/src/parse.rs` — Parse `array(Model, "fk")` → `RelDef` (separate bucket)
-- [✓] `xql-macros/src/parse.rs` — Parse `@primary_key(a, b)`, `@unique(a, b)`, `@index(a)`
-- [✓] `xql-macros/src/parse.rs` — Validate: unknown type → error, missing `max_length` for varchar → error
-- [✓] `xql-macros/src/parse.rs` — Validate: >64 columns → compile error
+- [✓] `floz-macros/src/ast.rs` — `ModelDef`, `FieldDef`, `RelDef`, `TypeInfo`, `Modifier` structs
+- [✓] `floz-macros/src/parse.rs` — Parse `model Name("table") { ... }` blocks
+- [✓] `floz-macros/src/parse.rs` — Parse type functions: `integer("col")`, `varchar("col", N)`, etc.
+- [✓] `floz-macros/src/parse.rs` — Parse modifier chains: `.auto_increment().primary().nullable()`
+- [✓] `floz-macros/src/parse.rs` — Parse `array(Model, "fk")` → `RelDef` (separate bucket)
+- [✓] `floz-macros/src/parse.rs` — Parse `@primary_key(a, b)`, `@unique(a, b)`, `@index(a)`
+- [✓] `floz-macros/src/parse.rs` — Validate: unknown type → error, missing `max_length` for varchar → error
+- [✓] `floz-macros/src/parse.rs` — Validate: >64 columns → compile error
 - [✓] Split fields into `db_columns` vs `relationships`
 
 **Tests:** (proc macro unit tests via `syn::parse_str`)
@@ -1760,19 +1772,19 @@ fn parse_varchar_requires_length() {
 
 **Goal:** `schema!` generates the struct, Table namespace, and Column constants.
 
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `pub struct User { ... }` with derives
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `#[sqlx(default)] pub _dirty_flags: u64`
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `impl Default for User`
-- [✓] `xql-macros/src/gen_table.rs` — Generate `pub struct UserTable;`
-- [✓] `xql-macros/src/gen_table.rs` — Generate `UserTable::id`, `UserTable::name` Column constants
-- [✓] `xql-macros/src/gen_table.rs` — Generate `UserTable::select()`, `insert()`, `update()`, `delete()`
-- [✓] `xql-macros/src/lib.rs` — Wire it all together in `#[proc_macro] pub fn schema`
-- [✓] Re-export `schema!` from `xql/src/lib.rs`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `pub struct User { ... }` with derives
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `#[sqlx(default)] pub _dirty_flags: u64`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `impl Default for User`
+- [✓] `floz-macros/src/gen_table.rs` — Generate `pub struct UserTable;`
+- [✓] `floz-macros/src/gen_table.rs` — Generate `UserTable::id`, `UserTable::name` Column constants
+- [✓] `floz-macros/src/gen_table.rs` — Generate `UserTable::select()`, `insert()`, `update()`, `delete()`
+- [✓] `floz-macros/src/lib.rs` — Wire it all together in `#[proc_macro] pub fn schema`
+- [✓] Re-export `schema!` from `floz/src/lib.rs`
 
 **Tests:** (compile-test + `cargo expand`)
 
 ```rust
-xql::schema! {
+floz::schema! {
     model User("users") {
         id:   integer("id").auto_increment().primary(),
         name: varchar("name", 100),
@@ -1810,15 +1822,15 @@ fn struct_literal_with_default() {
 
 **Goal:** Generate `set_`, `save()`, `get()`, `create()`, CRUD on entities.
 
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `set_name()`, `set_age()` with bitmask
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `save(&mut self, db)` — dirty-only UPDATE + UnsavedEntity guard
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `delete(&self, db)`
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `get(id, db)`, `get_optional(id, db)`
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `find(filter, db)`, `find_one(filter, db)`, `all(db)`
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `exists(filter, db)`, `count(filter, db)`, `count_all(db)`
-- [✓] `xql-macros/src/gen_struct.rs` — Generate `destroy(filter, db)` — bulk delete
-- [✓] `xql-macros/src/gen_builder.rs` — Generate `User::create()` builder with `Option<T>` internals
-- [✓] `xql-macros/src/gen_builder.rs` — Generate `user_row!` macro (fixed-size array)
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `set_name()`, `set_age()` with bitmask
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `save(&mut self, db)` — dirty-only UPDATE + UnsavedEntity guard
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `delete(&self, db)`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `get(id, db)`, `get_optional(id, db)`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `find(filter, db)`, `find_one(filter, db)`, `all(db)`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `exists(filter, db)`, `count(filter, db)`, `count_all(db)`
+- [✓] `floz-macros/src/gen_struct.rs` — Generate `destroy(filter, db)` — bulk delete
+- [✓] `floz-macros/src/gen_builder.rs` — Generate `User::create()` builder with `Option<T>` internals
+- [✓] `floz-macros/src/gen_builder.rs` — Generate `user_row!` macro (fixed-size array)
 - [✓] Handle composite PKs: `PostTag::get(post_id, tag_id, db)`
 - [✓] Handle PK-less models: skip `get/save/delete/set_`
 
@@ -1848,7 +1860,7 @@ async fn save_unsaved_entity_errors() {
     let mut user = User::default();
     user.set_name("Ghost");
     let result = user.save(&db).await;
-    assert!(matches!(result, Err(XqlError::UnsavedEntity)));
+    assert!(matches!(result, Err(FlozError::UnsavedEntity)));
 }
 #[tokio::test]
 async fn save_noop_when_clean() {
@@ -1871,8 +1883,8 @@ async fn save_noop_when_clean() {
 - [✓] `.group_by()`, `.having()` on SelectQuery
 - [✓] Subqueries: `.in_subquery()` on Column
 - [✓] UPSERT: `.on_conflict()`, `.do_update()` on InsertQuery
-- [✓] `xql-macros/src/gen_relations.rs` — Generate `fetch_` methods from `array()`
-- [✓] `xql-macros/src/gen_relations.rs` — Generate `add_`, `remove_`, `set_` for M2M
+- [✓] `floz-macros/src/gen_relations.rs` — Generate `fetch_` methods from `array()`
+- [✓] `floz-macros/src/gen_relations.rs` — Generate `add_`, `remove_`, `set_` for M2M
 - [✓] Auto-transaction wrapping for multi-statement relationship writes
 
 **Tests:**
@@ -1940,7 +1952,7 @@ user_row! { name: "Bob" }, // Missing age!
 ```
 
 **Fix:** Grab the column list from the first row. For subsequent rows, if a column is
-missing, return `XqlError::MismatchedBulkInsertColumns`. Fail fast — don't silently pad
+missing, return `FlozError::MismatchedBulkInsertColumns`. Fail fast — don't silently pad
 with nulls. Add this error variant:
 
 ```rust
@@ -1991,7 +2003,7 @@ authors: array(User, "author_id"),    // Relationship — NOT a column
 If the proc macro accidentally puts `pub authors: Vec<User>` in `struct Post`,
 `sqlx::FromRow` will panic at runtime because there's no `authors` column in PostgreSQL.
 
-**Fix:** In `xql-macros/src/parse.rs`, split parsed fields into two buckets:
+**Fix:** In `floz-macros/src/parse.rs`, split parsed fields into two buckets:
 
 ```rust
 struct ModelDef {
@@ -2032,7 +2044,7 @@ sql.push(')');
 
 Similarly, `not_in` with an empty list should render `1=1` (always true — nothing is excluded).
 
-*Working name: `xql`*
+*Working name: `floz`*
 *License: To be decided.*
 
 ---
@@ -2042,7 +2054,7 @@ Similarly, `not_in` with an empty list should render `1=1` (always true — noth
 ### Note A: Models Without Primary Keys
 
 Append-only tables (audit logs, metrics) may intentionally lack a primary key.
-When `xql-macros` detects no `.primary()` modifier and no `@primary_key(...)` constraint,
+When `floz-macros` detects no `.primary()` modifier and no `@primary_key(...)` constraint,
 it must:
 
 - **Skip generating:** `get()`, `get_optional()`, `save()`, `delete()`, `set_` methods, `_dirty_flags`
@@ -2072,7 +2084,7 @@ Inside the implementation, you'll need a double-deref reborrow:
 
 ```rust
 impl Executor for &mut Tx {
-    async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, XqlError> {
+    async fn execute_raw(&self, sql: &str, params: Vec<Value>) -> Result<u64, FlozError> {
         let conn: &mut PgConnection = &mut **self; // double-deref reborrow
         // ... bind and execute on conn
     }

@@ -1,11 +1,13 @@
 [package]
 name = "floz-orm"
-version = "0.1.2"
+version.workspace = true
 edition = "2021"
 description = "A lightweight, typesafe Rust ORM — unifying DAO and DSL from a single schema"
 authors = ["Floz Team"]
 license = "MIT"
 repository = "https://github.com/floz-rs/floz-orm"
+documentation = "https://orm.floz.pro"
+homepage = "https://floz.pro"
 
 [features]
 default = []
@@ -21,7 +23,9 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
+floz-macros-core = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 utoipa = { workspace = true }
+sqlx = { workspace = true, features = ["sqlite"] }

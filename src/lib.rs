@@ -19,10 +19,13 @@
 // how consumers alias this crate (e.g. `floz-orm` vs `floz`).
 extern crate self as floz;
 
-// Re-export the schema! proc macro
-pub use floz_macros::schema;
+
+
+// Re-export the #[model] attribute macro
+pub use floz_macros::model;
 
 // Core modules
+pub mod types;
 mod value;
 mod error;
 mod column;
@@ -45,4 +48,9 @@ pub use query::delete::DeleteQuery;
 pub use paginate::{Paginated, PaginateQuery};
 pub use hooks::FlozHooks;
 
+// Re-export sqlx — the floz crate accesses SQL primitives through floz_orm,
+// keeping sqlx as a single-owner dependency.
+pub use sqlx;
+
 pub mod prelude;
+pub mod migration;

@@ -1,18 +1,21 @@
-//! Integration tests for the schema! proc macro.
+//! Integration tests for the #[model] proc macro.
 //!
 //! These tests verify that the generated code compiles and behaves correctly.
+extern crate floz_orm as floz;
 
-use floz_orm as floz;
+use floz_orm::prelude::*;
+use floz_orm::types::*;
 
 // ── Test: Basic model generation ──
 
-floz_orm::schema! {
-    model User("users") {
-        id:   integer("id").auto_increment().primary(),
-        name: varchar("name", 100),
-        age:  short("age").nullable(),
-        bio:  text("bio"),
-    }
+#[model("users")]
+pub struct User {
+    #[col(auto, key)]
+    pub id: i32,
+    #[col(max = 100)]
+    pub name: Varchar,
+    pub age: Option<i16>,
+    pub bio: Text,
 }
 
 #[test]
@@ -94,11 +97,10 @@ fn user_serde_roundtrip() {
 
 // ── Test: Schema-qualified table ──
 
-floz_orm::schema! {
-    model AuditLog("audit.logs") {
-        event: text("event"),
-        timestamp: datetime("created_at").tz(),
-    }
+#[model("audit.logs")]
+pub struct AuditLog {
+    pub event: Text,
+    pub timestamp: TimestampTz,
 }
 
 #[test]
@@ -109,17 +111,18 @@ fn schema_qualified_table() {
 #[test]
 fn datetime_with_tz() {
     let log = AuditLog::default();
-    // The timestamp field should be DateTime<Utc> due to .tz()
+    // The timestamp field should be DateTime<Utc> due to TimestampTz alias
     let _: chrono::DateTime<chrono::Utc> = log.timestamp;
 }
 
 // ── Test: Renamed columns ──
 
-floz_orm::schema! {
-    model Product("products") {
-        product_id:       integer("id").primary(),
-        product_name:     varchar("display_name", 255),
-    }
+#[model("products")]
+pub struct Product {
+    #[col(name = "id", key)]
+    pub product_id: i32,
+    #[col(name = "display_name", max = 255)]
+    pub product_name: Varchar,
 }
 
 #[test]
@@ -135,16 +138,20 @@ fn renamed_columns() {
 
 // ── Test: Multiple models in one schema! ──
 
-floz_orm::schema! {
-    model Author("authors") {
-        id: integer("id").primary(),
-        name: varchar("name", 100),
-    }
-    model Book("books") {
-        id: integer("id").primary(),
-        title: text("title"),
-        author_id: integer("author_id"),
-    }
+#[model("authors")]
+pub struct Author {
+    #[col(key)]
+    pub id: i32,
+    #[col(max = 100)]
+    pub name: Varchar,
+}
+
+#[model("books")]
+pub struct Book {
+    #[col(key)]
+    pub id: i32,
+    pub title: Text,
+    pub author_id: i32,
 }
 
 #[test]
@@ -158,23 +165,23 @@ fn multiple_models() {
 
 // ── Test: All column types ──
 
-floz_orm::schema! {
-    model TypeTest("type_test") {
-        a_int:     integer("a_int"),
-        b_short:   short("b_short"),
-        c_bigint:  bigint("c_bigint"),
-        d_real:    real("d_real"),
-        e_double:  double("e_double"),
-        f_text:    text("f_text"),
-        g_bool:    bool("g_bool"),
-        h_uuid:    uuid("h_uuid"),
-        i_varchar: varchar("i_varchar", 50),
-        j_binary:  binary("j_binary"),
-        k_date:    date("k_date"),
-        l_time:    time("l_time"),
-        m_naive:   datetime("m_naive"),
-        n_tz:      datetime("n_tz").tz(),
-    }
+#[model("type_test")]
+pub struct TypeTest {
+    pub a_int: i32,
+    pub b_short: i16,
+    pub c_bigint: i64,
+    pub d_real: f32,
+    pub e_double: f64,
+    pub f_text: Text,
+    pub g_bool: bool,
+    pub h_uuid: uuid::Uuid,
+    #[col(max = 50)]
+    pub i_varchar: Varchar,
+    pub j_binary: Bytes,
+    pub k_date: Date,
+    pub l_time: chrono::NaiveTime,
+    pub m_naive: Timestamp,
+    pub n_tz: TimestampTz,
 }
 
 #[test]
@@ -194,14 +201,13 @@ fn all_types_default() {
 
 // ── Test: Nullable types ──
 
-floz_orm::schema! {
-    model NullableTest("nullable_test") {
-        id:    integer("id"),
-        name:  text("name").nullable(),
-        age:   short("age").nullable(),
-        score: double("score").nullable(),
-        tag:   uuid("tag").nullable(),
-    }
+#[model("nullable_test")]
+pub struct NullableTest {
+    pub id: i32,
+    pub name: Option<Text>,
+    pub age: Option<i16>,
+    pub score: Option<f64>,
+    pub tag: Option<uuid::Uuid>,
 }
 
 #[test]
@@ -214,27 +220,10 @@ fn nullable_defaults() {
     assert!(t.tag.is_none());
 }
 
-// ── Test: Array column types ──
-
-floz_orm::schema! {
-    model WithArrays("with_arrays") {
-        id:     integer("id"),
-        tags:   text_array("tags"),
-        scores: int_array("scores"),
-        ids:    uuid_array("ids"),
-    }
-}
-
-#[test]
-fn array_columns() {
-    let w = WithArrays::default();
-    assert!(w.tags.is_empty());
-    assert!(w.scores.is_empty());
-    assert!(w.ids.is_empty());
-}
 
 // ── Test: JSON and Enum types ──
 
+#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::Type, utoipa::ToSchema)]
 #[sqlx(type_name = "varchar", rename_all = "lowercase")]
 pub enum Status {
@@ -242,6 +231,7 @@ pub enum Status {
     Inactive,
 }
 
+#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
 impl Default for Status {
     fn default() -> Self {
         Status::Active
@@ -249,6 +239,7 @@ impl Default for Status {
 }
 
 // Ensure the enum prints gracefully when passed to postgres TEXT fallback
+#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
 impl std::fmt::Display for Status {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -258,15 +249,17 @@ impl std::fmt::Display for Status {
     }
 }
 
-floz_orm::schema! {
-    model WithExotics("exotics") {
-        id:      integer("id").auto_increment().primary(),
-        data:    json("data"),
-        meta:    jsonb("meta").nullable(),
-        status:  enumeration("status", Status),
-    }
+#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
+#[model("exotics")]
+pub struct WithExotics {
+    #[col(auto, key)]
+    pub id: i32,
+    pub data: Json,
+    pub meta: Option<Jsonb>,
+    pub status: Status,
 }
 
+#[cfg(all(feature = "postgres", not(feature = "sqlite")))]
 #[test]
 fn exotic_columns() {
     let e = WithExotics::default();

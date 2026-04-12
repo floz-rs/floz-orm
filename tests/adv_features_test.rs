@@ -3,27 +3,35 @@
 use chrono::Utc;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::env;
-use floz_orm as floz;
+extern crate floz_orm as floz;
 use floz_orm::prelude::*;
+use floz_orm::types::*;
 
-floz_orm::schema! {
-    #[hooks]
-    model Author("authors") {
-        id: integer("id").auto_increment().primary(),
-        name: varchar("name", 100),
-        bio: text("bio").nullable(),
-        created_at: datetime("created_at").tz().now(),
-        updated_at: datetime("updated_at").tz().now(),
+#[model("authors")]
+#[hooks]
+pub struct Author {
+    #[col(auto, key)]
+    pub id: i32,
+    #[col(max = 100)]
+    pub name: Varchar,
+    pub bio: Option<Text>,
+    #[col(now)]
+    pub created_at: TimestampTz,
+    #[col(now)]
+    pub updated_at: TimestampTz,
 
-        // Relationship: Author -> Book
-        books: array(Book, "author_id"),
-    }
+    // Relationship: Author -> Book
+    #[rel(has_many(model = "Book", foreign_key = "author_id"))]
+    pub books: Vec<Book>,
+}
 
-    model Book("books") {
-        id: integer("id").auto_increment().primary(),
-        author_id: integer("author_id"),
-        title: varchar("title", 100),
-    }
+#[model("books")]
+pub struct Book {
+    #[col(auto, key)]
+    pub id: i32,
+    pub author_id: i32,
+    #[col(max = 100)]
+    pub title: Varchar,
 }
 
 // ── CUSTOM HOOKS FOR AUTHOR ──
@@ -228,16 +236,16 @@ async fn test_relationships() {
     authors.sort_by_key(|a| a.id);
     assert_eq!(authors.len(), 2);
     
-    // _rel_books is initially empty
-    assert!(authors[0]._rel_books.is_empty());
+    // books is initially empty
+    assert!(authors[0].books.is_empty());
     
     // Batch preload
     Author::preload_books(&mut authors, &db).await.unwrap();
     
-    assert_eq!(authors[0]._rel_books.len(), 3);
-    assert_eq!(authors[1]._rel_books.len(), 2);
+    assert_eq!(authors[0].books.len(), 3);
+    assert_eq!(authors[1].books.len(), 2);
     
     // ensure they are correctly mapped
-    assert_eq!(authors[0]._rel_books[0].title, "A1 Book 1");
-    assert_eq!(authors[1]._rel_books[0].title, "A2 Book 1");
+    assert_eq!(authors[0].books[0].title, "A1 Book 1");
+    assert_eq!(authors[1].books[0].title, "A2 Book 1");
 }

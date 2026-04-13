@@ -10,10 +10,10 @@
 
 use std::fmt::Write;
 
+use super::quote_table;
 use crate::error::FlozError;
 use crate::expr::Expr;
 use crate::value::Value;
-use super::quote_table;
 
 /// An UPDATE query builder.
 ///
@@ -65,9 +65,7 @@ impl UpdateQuery {
 
     /// Add RETURNING for specific columns.
     pub fn returning_cols(mut self, columns: &[&str]) -> Self {
-        self.returning = ReturningClause::Cols(
-            columns.iter().map(|c| c.to_string()).collect(),
-        );
+        self.returning = ReturningClause::Cols(columns.iter().map(|c| c.to_string()).collect());
         self
     }
 
@@ -88,7 +86,9 @@ impl UpdateQuery {
 
         // SET col = $N, ...
         for (i, (col, val)) in self.sets.iter().enumerate() {
-            if i > 0 { sql.push_str(", "); }
+            if i > 0 {
+                sql.push_str(", ");
+            }
             idx += 1;
             write!(sql, "{} = ${}", col, idx).unwrap();
             params.push(val.clone());
@@ -107,7 +107,9 @@ impl UpdateQuery {
             ReturningClause::Cols(cols) => {
                 sql.push_str(" RETURNING ");
                 for (i, col) in cols.iter().enumerate() {
-                    if i > 0 { sql.push_str(", "); }
+                    if i > 0 {
+                        sql.push_str(", ");
+                    }
                     sql.push_str(col);
                 }
             }
@@ -122,8 +124,12 @@ mod tests {
     use super::*;
     use crate::column::Column;
 
-    fn col_id() -> Column<i32> { Column::new("id", "users") }
-    fn col_age() -> Column<i32> { Column::new("age", "users") }
+    fn col_id() -> Column<i32> {
+        Column::new("id", "users")
+    }
+    fn col_age() -> Column<i32> {
+        Column::new("age", "users")
+    }
 
     #[test]
     fn update_basic() {
@@ -172,9 +178,7 @@ mod tests {
 
     #[test]
     fn update_unguarded_error() {
-        let result = UpdateQuery::new("users")
-            .set("age", 31i16)
-            .to_sql();
+        let result = UpdateQuery::new("users").set("age", 31i16).to_sql();
         assert!(matches!(result, Err(FlozError::UnguardedUpdate)));
     }
 

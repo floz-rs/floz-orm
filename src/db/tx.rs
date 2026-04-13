@@ -7,8 +7,8 @@
 
 use tokio::sync::Mutex;
 
-use crate::error::FlozError;
 use super::placeholder::replace_pg_placeholders;
+use crate::error::FlozError;
 
 /// Inner transaction enum — one variant per enabled backend.
 pub(crate) enum TxInner {

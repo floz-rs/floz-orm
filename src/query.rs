@@ -5,10 +5,10 @@
 //!
 //! All builders are tested purely via string assertions — no database required.
 
-pub mod select;
-pub mod insert;
-pub mod update;
 pub mod delete;
+pub mod insert;
+pub mod select;
+pub mod update;
 
 /// Quote a table name for SQL. If the name contains a dot (schema-qualified),
 /// split and quote each part: `auth.users` → `"auth"."users"`.
@@ -40,6 +40,9 @@ mod tests {
 
     #[test]
     fn quote_triple_qualified() {
-        assert_eq!(quote_table("catalog.schema.table"), "\"catalog\".\"schema\".\"table\"");
+        assert_eq!(
+            quote_table("catalog.schema.table"),
+            "\"catalog\".\"schema\".\"table\""
+        );
     }
 }

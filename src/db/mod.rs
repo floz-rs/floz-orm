@@ -12,13 +12,13 @@
 //! - [`row_bound`] — `FlozRowBound` cfg-gated trait alias
 //! - [`placeholder`] — `$N` → `?N` placeholder conversion
 
-mod placeholder;
-mod row_bound;
-mod pool;
-mod tx;
 mod executor;
+mod placeholder;
+mod pool;
+mod row_bound;
+mod tx;
 
-pub use pool::Db;
-pub use tx::Tx;
 pub use executor::Executor;
+pub use pool::Db;
 pub use row_bound::FlozRowBound;
+pub use tx::Tx;

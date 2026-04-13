@@ -54,113 +54,167 @@ pub enum Value {
 // ── From<T> implementations for non-nullable types ──
 
 impl From<i16> for Value {
-    fn from(v: i16) -> Self { Value::Short(v) }
+    fn from(v: i16) -> Self {
+        Value::Short(v)
+    }
 }
 
 impl From<i32> for Value {
-    fn from(v: i32) -> Self { Value::Int(v) }
+    fn from(v: i32) -> Self {
+        Value::Int(v)
+    }
 }
 
 impl From<i64> for Value {
-    fn from(v: i64) -> Self { Value::BigInt(v) }
+    fn from(v: i64) -> Self {
+        Value::BigInt(v)
+    }
 }
 
 impl From<f32> for Value {
-    fn from(v: f32) -> Self { Value::Real(v) }
+    fn from(v: f32) -> Self {
+        Value::Real(v)
+    }
 }
 
 impl From<f64> for Value {
-    fn from(v: f64) -> Self { Value::Double(v) }
+    fn from(v: f64) -> Self {
+        Value::Double(v)
+    }
 }
 
 impl From<bool> for Value {
-    fn from(v: bool) -> Self { Value::Bool(v) }
+    fn from(v: bool) -> Self {
+        Value::Bool(v)
+    }
 }
 
 impl From<String> for Value {
-    fn from(v: String) -> Self { Value::String(v) }
+    fn from(v: String) -> Self {
+        Value::String(v)
+    }
 }
 
 impl From<&str> for Value {
-    fn from(v: &str) -> Self { Value::String(v.to_owned()) }
+    fn from(v: &str) -> Self {
+        Value::String(v.to_owned())
+    }
 }
 
 impl From<Vec<u8>> for Value {
-    fn from(v: Vec<u8>) -> Self { Value::Bytes(v) }
+    fn from(v: Vec<u8>) -> Self {
+        Value::Bytes(v)
+    }
 }
 
 impl From<Uuid> for Value {
-    fn from(v: Uuid) -> Self { Value::Uuid(v) }
+    fn from(v: Uuid) -> Self {
+        Value::Uuid(v)
+    }
 }
 
 impl From<DateTime<Utc>> for Value {
-    fn from(v: DateTime<Utc>) -> Self { Value::DateTime(v) }
+    fn from(v: DateTime<Utc>) -> Self {
+        Value::DateTime(v)
+    }
 }
 
 impl From<NaiveDateTime> for Value {
-    fn from(v: NaiveDateTime) -> Self { Value::NaiveDateTime(v) }
+    fn from(v: NaiveDateTime) -> Self {
+        Value::NaiveDateTime(v)
+    }
 }
 
 impl From<NaiveDate> for Value {
-    fn from(v: NaiveDate) -> Self { Value::NaiveDate(v) }
+    fn from(v: NaiveDate) -> Self {
+        Value::NaiveDate(v)
+    }
 }
 
 impl From<NaiveTime> for Value {
-    fn from(v: NaiveTime) -> Self { Value::NaiveTime(v) }
+    fn from(v: NaiveTime) -> Self {
+        Value::NaiveTime(v)
+    }
 }
 
 // ── From<Option<T>> implementations for nullable types ──
 
 impl From<Option<i16>> for Value {
-    fn from(v: Option<i16>) -> Self { Value::OptionShort(v) }
+    fn from(v: Option<i16>) -> Self {
+        Value::OptionShort(v)
+    }
 }
 
 impl From<Option<i32>> for Value {
-    fn from(v: Option<i32>) -> Self { Value::OptionInt(v) }
+    fn from(v: Option<i32>) -> Self {
+        Value::OptionInt(v)
+    }
 }
 
 impl From<Option<i64>> for Value {
-    fn from(v: Option<i64>) -> Self { Value::OptionBigInt(v) }
+    fn from(v: Option<i64>) -> Self {
+        Value::OptionBigInt(v)
+    }
 }
 
 impl From<Option<f32>> for Value {
-    fn from(v: Option<f32>) -> Self { Value::OptionReal(v) }
+    fn from(v: Option<f32>) -> Self {
+        Value::OptionReal(v)
+    }
 }
 
 impl From<Option<f64>> for Value {
-    fn from(v: Option<f64>) -> Self { Value::OptionDouble(v) }
+    fn from(v: Option<f64>) -> Self {
+        Value::OptionDouble(v)
+    }
 }
 
 impl From<Option<bool>> for Value {
-    fn from(v: Option<bool>) -> Self { Value::OptionBool(v) }
+    fn from(v: Option<bool>) -> Self {
+        Value::OptionBool(v)
+    }
 }
 
 impl From<Option<String>> for Value {
-    fn from(v: Option<String>) -> Self { Value::OptionString(v) }
+    fn from(v: Option<String>) -> Self {
+        Value::OptionString(v)
+    }
 }
 
 impl From<Option<Vec<u8>>> for Value {
-    fn from(v: Option<Vec<u8>>) -> Self { Value::OptionBytes(v) }
+    fn from(v: Option<Vec<u8>>) -> Self {
+        Value::OptionBytes(v)
+    }
 }
 
 impl From<Option<Uuid>> for Value {
-    fn from(v: Option<Uuid>) -> Self { Value::OptionUuid(v) }
+    fn from(v: Option<Uuid>) -> Self {
+        Value::OptionUuid(v)
+    }
 }
 
 impl From<Option<DateTime<Utc>>> for Value {
-    fn from(v: Option<DateTime<Utc>>) -> Self { Value::OptionDateTime(v) }
+    fn from(v: Option<DateTime<Utc>>) -> Self {
+        Value::OptionDateTime(v)
+    }
 }
 
 impl From<Option<NaiveDateTime>> for Value {
-    fn from(v: Option<NaiveDateTime>) -> Self { Value::OptionNaiveDateTime(v) }
+    fn from(v: Option<NaiveDateTime>) -> Self {
+        Value::OptionNaiveDateTime(v)
+    }
 }
 
 impl From<Option<NaiveDate>> for Value {
-    fn from(v: Option<NaiveDate>) -> Self { Value::OptionNaiveDate(v) }
+    fn from(v: Option<NaiveDate>) -> Self {
+        Value::OptionNaiveDate(v)
+    }
 }
 
 impl From<Option<NaiveTime>> for Value {
-    fn from(v: Option<NaiveTime>) -> Self { Value::OptionNaiveTime(v) }
+    fn from(v: Option<NaiveTime>) -> Self {
+        Value::OptionNaiveTime(v)
+    }
 }
 
 // ── Tests ──

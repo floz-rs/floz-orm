@@ -4,11 +4,11 @@
 //! Both `Db` (connection pool) and `Tx` (transaction) implement it,
 //! so DAO methods accept `&impl Executor` generically.
 
+use super::pool::{Db, DbInner};
+use super::row_bound::FlozRowBound;
+use super::tx::{Tx, TxInner};
 use crate::error::FlozError;
 use crate::value::Value;
-use super::row_bound::FlozRowBound;
-use super::pool::{Db, DbInner};
-use super::tx::{Tx, TxInner};
 
 // ═══════════════════════════════════════════════════════════════
 // Executor Trait
@@ -167,29 +167,19 @@ impl Executor for Db {
             #[cfg(feature = "postgres")]
             DbInner::Postgres(pool) => {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
-                query
-                    .fetch_optional(pool)
-                    .await?
-                    .ok_or(FlozError::NotFound)
+                query.fetch_optional(pool).await?.ok_or(FlozError::NotFound)
             }
             #[cfg(feature = "sqlite")]
             DbInner::Sqlite(pool) => {
                 let query = bind_params!(sqlx::query_as::<_, T>(&sql), params);
-                query
-                    .fetch_optional(pool)
-                    .await?
-                    .ok_or(FlozError::NotFound)
+                query.fetch_optional(pool).await?.ok_or(FlozError::NotFound)
             }
             _ => unreachable!("no database backend enabled"),
         }
     }
 
     #[allow(unreachable_patterns)]
-    async fn fetch_optional<T>(
-        &self,
-        sql: &str,
-        params: Vec<Value>,
-    ) -> Result<Option<T>, FlozError>
+    async fn fetch_optional<T>(&self, sql: &str, params: Vec<Value>) -> Result<Option<T>, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
     {
@@ -290,11 +280,7 @@ impl Executor for Tx {
     }
 
     #[allow(unreachable_patterns)]
-    async fn fetch_optional<T>(
-        &self,
-        sql: &str,
-        params: Vec<Value>,
-    ) -> Result<Option<T>, FlozError>
+    async fn fetch_optional<T>(&self, sql: &str, params: Vec<Value>) -> Result<Option<T>, FlozError>
     where
         T: Send + Unpin + FlozRowBound,
     {
@@ -415,12 +401,9 @@ mod tests {
                 .unwrap();
 
             let tx = db.begin().await.unwrap();
-            tx.execute_raw(
-                "INSERT INTO test_tx VALUES ($1)",
-                vec![Value::Int(1)],
-            )
-            .await
-            .unwrap();
+            tx.execute_raw("INSERT INTO test_tx VALUES ($1)", vec![Value::Int(1)])
+                .await
+                .unwrap();
             tx.commit().await.unwrap();
 
             #[derive(Debug, sqlx::FromRow)]
@@ -443,12 +426,9 @@ mod tests {
                 .unwrap();
 
             let tx = db.begin().await.unwrap();
-            tx.execute_raw(
-                "INSERT INTO test_rb VALUES ($1)",
-                vec![Value::Int(1)],
-            )
-            .await
-            .unwrap();
+            tx.execute_raw("INSERT INTO test_rb VALUES ($1)", vec![Value::Int(1)])
+                .await
+                .unwrap();
             tx.rollback().await.unwrap();
 
             #[derive(Debug, sqlx::FromRow)]
@@ -529,10 +509,7 @@ mod tests {
             }
 
             let rows: Vec<Row> = db
-                .fetch_all(
-                    "SELECT id, name FROM floz_test_fetch ORDER BY id",
-                    vec![],
-                )
+                .fetch_all("SELECT id, name FROM floz_test_fetch ORDER BY id", vec![])
                 .await
                 .unwrap();
             assert_eq!(rows.len(), 2);
@@ -550,12 +527,9 @@ mod tests {
                 .unwrap();
 
             let tx = db.begin().await.unwrap();
-            tx.execute_raw(
-                "INSERT INTO floz_test_tx VALUES ($1)",
-                vec![Value::Int(1)],
-            )
-            .await
-            .unwrap();
+            tx.execute_raw("INSERT INTO floz_test_tx VALUES ($1)", vec![Value::Int(1)])
+                .await
+                .unwrap();
             tx.commit().await.unwrap();
 
             #[derive(Debug, sqlx::FromRow)]

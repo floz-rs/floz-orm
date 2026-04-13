@@ -11,9 +11,9 @@
 
 use std::fmt::Write;
 
+use super::quote_table;
 use crate::error::FlozError;
 use crate::value::Value;
-use super::quote_table;
 
 /// A single-row INSERT query builder.
 #[derive(Debug, Clone)]
@@ -73,9 +73,7 @@ impl InsertQuery {
 
     /// Add RETURNING for multiple columns.
     pub fn returning_cols(mut self, columns: &[&str]) -> Self {
-        self.returning = ReturningClause::Cols(
-            columns.iter().map(|c| c.to_string()).collect(),
-        );
+        self.returning = ReturningClause::Cols(columns.iter().map(|c| c.to_string()).collect());
         self
     }
 
@@ -107,14 +105,18 @@ impl InsertQuery {
 
         // Column list
         for (i, col) in self.columns.iter().enumerate() {
-            if i > 0 { sql.push_str(", "); }
+            if i > 0 {
+                sql.push_str(", ");
+            }
             sql.push_str(col);
         }
 
         // VALUES
         sql.push_str(") VALUES (");
         for (i, val) in self.values.iter().enumerate() {
-            if i > 0 { sql.push_str(", "); }
+            if i > 0 {
+                sql.push_str(", ");
+            }
             idx += 1;
             write!(sql, "${}", idx).unwrap();
             params.push(val.clone());
@@ -125,7 +127,9 @@ impl InsertQuery {
         if let Some(ref oc) = self.on_conflict {
             write!(sql, " ON CONFLICT ({}) DO UPDATE SET ", oc.column).unwrap();
             for (i, (col, val)) in oc.updates.iter().enumerate() {
-                if i > 0 { sql.push_str(", "); }
+                if i > 0 {
+                    sql.push_str(", ");
+                }
                 idx += 1;
                 write!(sql, "{} = ${}", col, idx).unwrap();
                 params.push(val.clone());
@@ -139,7 +143,9 @@ impl InsertQuery {
             ReturningClause::Cols(cols) => {
                 sql.push_str(" RETURNING ");
                 for (i, col) in cols.iter().enumerate() {
-                    if i > 0 { sql.push_str(", "); }
+                    if i > 0 {
+                        sql.push_str(", ");
+                    }
                     sql.push_str(col);
                 }
             }
@@ -230,17 +236,23 @@ impl InsertManyQuery {
         // INSERT INTO table (col1, col2, ...)
         write!(sql, "INSERT INTO {} (", quote_table(&self.table)).unwrap();
         for (i, col) in columns.iter().enumerate() {
-            if i > 0 { sql.push_str(", "); }
+            if i > 0 {
+                sql.push_str(", ");
+            }
             sql.push_str(col);
         }
         sql.push_str(") VALUES ");
 
         // VALUES ($1, $2), ($3, $4), ...
         for (row_idx, row) in self.rows.iter().enumerate() {
-            if row_idx > 0 { sql.push_str(", "); }
+            if row_idx > 0 {
+                sql.push_str(", ");
+            }
             sql.push('(');
             for (i, (_, val)) in row.iter().enumerate() {
-                if i > 0 { sql.push_str(", "); }
+                if i > 0 {
+                    sql.push_str(", ");
+                }
                 idx += 1;
                 write!(sql, "${}", idx).unwrap();
                 params.push(val.clone());
@@ -255,7 +267,9 @@ impl InsertManyQuery {
             ReturningClause::Cols(cols) => {
                 sql.push_str(" RETURNING ");
                 for (i, col) in cols.iter().enumerate() {
-                    if i > 0 { sql.push_str(", "); }
+                    if i > 0 {
+                        sql.push_str(", ");
+                    }
                     sql.push_str(col);
                 }
             }
@@ -271,9 +285,7 @@ mod tests {
 
     #[test]
     fn insert_single_column() {
-        let (sql, params) = InsertQuery::new("users")
-            .set("name", "Alice")
-            .to_sql();
+        let (sql, params) = InsertQuery::new("users").set("name", "Alice").to_sql();
         assert_eq!(sql, "INSERT INTO users (name) VALUES ($1)");
         assert_eq!(params, vec![Value::String("Alice".into())]);
     }
@@ -285,10 +297,10 @@ mod tests {
             .set("age", 30i16)
             .to_sql();
         assert_eq!(sql, "INSERT INTO users (name, age) VALUES ($1, $2)");
-        assert_eq!(params, vec![
-            Value::String("Alice".into()),
-            Value::Short(30),
-        ]);
+        assert_eq!(
+            params,
+            vec![Value::String("Alice".into()), Value::Short(30),]
+        );
     }
 
     #[test]
@@ -351,9 +363,7 @@ mod tests {
 
     #[test]
     fn insert_schema_qualified() {
-        let (sql, _) = InsertQuery::new("auth.users")
-            .set("name", "Alice")
-            .to_sql();
+        let (sql, _) = InsertQuery::new("auth.users").set("name", "Alice").to_sql();
         assert!(sql.starts_with("INSERT INTO \"auth\".\"users\""));
     }
 
@@ -382,9 +392,7 @@ mod tests {
     #[test]
     fn insert_many_single_row() {
         let (sql, params) = InsertManyQuery::new("users")
-            .row(vec![
-                ("name".into(), Value::String("Alice".into())),
-            ])
+            .row(vec![("name".into(), Value::String("Alice".into()))])
             .to_sql()
             .unwrap();
         assert_eq!(sql, "INSERT INTO users (name) VALUES ($1)");
@@ -426,9 +434,7 @@ mod tests {
 
     #[test]
     fn insert_many_empty() {
-        let (sql, params) = InsertManyQuery::new("users")
-            .to_sql()
-            .unwrap();
+        let (sql, params) = InsertManyQuery::new("users").to_sql().unwrap();
         assert_eq!(sql, "INSERT INTO users DEFAULT VALUES");
         assert!(params.is_empty());
     }

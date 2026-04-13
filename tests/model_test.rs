@@ -220,7 +220,6 @@ fn nullable_defaults() {
     assert!(t.tag.is_none());
 }
 
-
 // ── Test: JSON and Enum types ──
 
 #[cfg(all(feature = "postgres", not(feature = "sqlite")))]

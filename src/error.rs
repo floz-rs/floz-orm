@@ -21,13 +21,12 @@ pub enum FlozError {
 
     /// Bulk insert rows have mismatched column sets
     #[error("Bulk insert row {row} is missing column `{column}`")]
-    MismatchedBulkInsertColumns {
-        row: usize,
-        column: String,
-    },
+    MismatchedBulkInsertColumns { row: usize, column: String },
 
     /// DELETE without `.where_()` or `.all()` — safety guard
-    #[error("DELETE requires .where_() or .all() — refusing to delete all rows without explicit intent")]
+    #[error(
+        "DELETE requires .where_() or .all() — refusing to delete all rows without explicit intent"
+    )]
     UnguardedDelete,
 
     /// UPDATE without `.where_()` — safety guard

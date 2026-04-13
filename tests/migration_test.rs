@@ -1,5 +1,5 @@
-use floz_orm::migration::Migrator;
 use floz_macros_core::model::snapshot::{SnapshotField, SnapshotModel};
+use floz_orm::migration::Migrator;
 
 // We create a dummy pool to instantiate the Migrator for pure fn tests
 async fn dummy_migrator() -> Migrator {
@@ -39,7 +39,7 @@ async fn test_create_table_sql_generation() {
     };
 
     let queries = migrator.diff_snapshots(None, &target);
-    
+
     assert_eq!(queries.len(), 1);
     let expected = "CREATE TABLE users (\n  id SERIAL PRIMARY KEY NOT NULL,\n  email VARCHAR(255) UNIQUE NOT NULL\n);";
     assert_eq!(queries[0], expected);
@@ -52,15 +52,13 @@ async fn test_alter_table_add_column() {
     let a = SnapshotModel {
         name: "User".to_string(),
         table_name: "users".to_string(),
-        db_columns: vec![
-            SnapshotField {
-                rust_name: "id".to_string(),
-                column_name: "id".to_string(),
-                type_info: "Integer".to_string(),
-                modifiers: vec!["Primary".to_string()],
-                renamed_from: None,
-            },
-        ],
+        db_columns: vec![SnapshotField {
+            rust_name: "id".to_string(),
+            column_name: "id".to_string(),
+            type_info: "Integer".to_string(),
+            modifiers: vec!["Primary".to_string()],
+            renamed_from: None,
+        }],
         relationships: vec![],
         constraints: vec![],
     };
@@ -75,7 +73,7 @@ async fn test_alter_table_add_column() {
     });
 
     let queries = migrator.diff_snapshots(Some(&a), &b);
-    
+
     assert_eq!(queries.len(), 1);
     let expected = "ALTER TABLE users ADD COLUMN name TEXT";
     assert_eq!(queries[0], expected);
@@ -112,7 +110,7 @@ async fn test_alter_table_drop_column() {
     b.db_columns.pop(); // Removing age
 
     let queries = migrator.diff_snapshots(Some(&a), &b);
-    
+
     assert_eq!(queries.len(), 1);
     let expected = "ALTER TABLE users DROP COLUMN age;";
     assert_eq!(queries[0], expected);
@@ -169,7 +167,7 @@ async fn test_alter_table_rename_column() {
     };
 
     let queries = migrator.diff_snapshots(Some(&a), &b);
-    
+
     assert_eq!(queries.len(), 1);
     let expected = "ALTER TABLE users RENAME COLUMN user_age TO age;";
     assert_eq!(queries[0], expected);

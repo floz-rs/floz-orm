@@ -9,10 +9,10 @@
 
 use std::fmt::Write;
 
+use super::quote_table;
 use crate::error::FlozError;
 use crate::expr::Expr;
 use crate::value::Value;
-use super::quote_table;
 
 /// A DELETE query builder.
 ///
@@ -65,9 +65,7 @@ impl DeleteQuery {
 
     /// Add RETURNING for specific columns.
     pub fn returning_cols(mut self, columns: &[&str]) -> Self {
-        self.returning = ReturningClause::Cols(
-            columns.iter().map(|c| c.to_string()).collect(),
-        );
+        self.returning = ReturningClause::Cols(columns.iter().map(|c| c.to_string()).collect());
         self
     }
 
@@ -99,7 +97,9 @@ impl DeleteQuery {
             ReturningClause::Cols(cols) => {
                 sql.push_str(" RETURNING ");
                 for (i, col) in cols.iter().enumerate() {
-                    if i > 0 { sql.push_str(", "); }
+                    if i > 0 {
+                        sql.push_str(", ");
+                    }
                     sql.push_str(col);
                 }
             }
@@ -114,8 +114,12 @@ mod tests {
     use super::*;
     use crate::column::Column;
 
-    fn col_id() -> Column<i32> { Column::new("id", "users") }
-    fn col_age() -> Column<i32> { Column::new("age", "users") }
+    fn col_id() -> Column<i32> {
+        Column::new("id", "users")
+    }
+    fn col_age() -> Column<i32> {
+        Column::new("age", "users")
+    }
 
     #[test]
     fn delete_with_where() {
@@ -139,10 +143,7 @@ mod tests {
 
     #[test]
     fn delete_all() {
-        let (sql, params) = DeleteQuery::new("users")
-            .all()
-            .to_sql()
-            .unwrap();
+        let (sql, params) = DeleteQuery::new("users").all().to_sql().unwrap();
         assert_eq!(sql, "DELETE FROM users");
         assert!(params.is_empty());
     }
@@ -175,10 +176,7 @@ mod tests {
 
     #[test]
     fn delete_schema_qualified() {
-        let (sql, _) = DeleteQuery::new("auth.users")
-            .all()
-            .to_sql()
-            .unwrap();
+        let (sql, _) = DeleteQuery::new("auth.users").all().to_sql().unwrap();
         assert_eq!(sql, r#"DELETE FROM "auth"."users""#);
     }
 }

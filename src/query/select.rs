@@ -11,9 +11,9 @@
 
 use std::fmt::Write;
 
+use super::quote_table;
 use crate::expr::{Expr, OrderExpr};
 use crate::value::Value;
-use super::quote_table;
 
 /// A SELECT query builder.
 ///
@@ -96,7 +96,9 @@ impl SelectQuery {
         match &self.columns {
             Some(cols) => {
                 for (i, col) in cols.iter().enumerate() {
-                    if i > 0 { sql.push_str(", "); }
+                    if i > 0 {
+                        sql.push_str(", ");
+                    }
                     sql.push_str(col);
                 }
             }
@@ -116,7 +118,9 @@ impl SelectQuery {
         if !self.order_by.is_empty() {
             sql.push_str(" ORDER BY ");
             for (i, order) in self.order_by.iter().enumerate() {
-                if i > 0 { sql.push_str(", "); }
+                if i > 0 {
+                    sql.push_str(", ");
+                }
                 order.to_sql(&mut sql);
             }
         }
@@ -140,10 +144,18 @@ mod tests {
     use super::*;
     use crate::column::Column;
 
-    fn col_id() -> Column<i32> { Column::new("id", "users") }
-    fn col_age() -> Column<i32> { Column::new("age", "users") }
-    fn col_name() -> Column<String> { Column::new("name", "users") }
-    fn col_email() -> Column<String> { Column::new("email", "users") }
+    fn col_id() -> Column<i32> {
+        Column::new("id", "users")
+    }
+    fn col_age() -> Column<i32> {
+        Column::new("age", "users")
+    }
+    fn col_name() -> Column<String> {
+        Column::new("name", "users")
+    }
+    fn col_email() -> Column<String> {
+        Column::new("email", "users")
+    }
 
     #[test]
     fn select_star() {
@@ -160,9 +172,7 @@ mod tests {
 
     #[test]
     fn select_where() {
-        let (sql, params) = SelectQuery::new("users")
-            .where_(col_age().gt(25))
-            .to_sql();
+        let (sql, params) = SelectQuery::new("users").where_(col_age().gt(25)).to_sql();
         assert_eq!(sql, "SELECT * FROM users WHERE age > $1");
         assert_eq!(params, vec![Value::Int(25)]);
     }
@@ -171,7 +181,8 @@ mod tests {
     fn select_where_complex() {
         let (sql, params) = SelectQuery::new("users")
             .where_(
-                col_age().between(18, 65)
+                col_age()
+                    .between(18, 65)
                     .and(col_email().is_not_null())
                     .or(col_name().eq("admin")),
             )
@@ -219,7 +230,10 @@ mod tests {
             .limit(20)
             .offset(40)
             .to_sql();
-        assert_eq!(sql, "SELECT * FROM users ORDER BY id ASC LIMIT 20 OFFSET 40");
+        assert_eq!(
+            sql,
+            "SELECT * FROM users ORDER BY id ASC LIMIT 20 OFFSET 40"
+        );
     }
 
     #[test]

@@ -48,8 +48,12 @@ async fn crud_full_lifecycle() {
             active BOOLEAN NOT NULL DEFAULT true
         )",
         vec![],
-    ).await.unwrap();
-    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
+    )
+    .await
+    .unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![])
+        .await
+        .unwrap();
 
     // CREATE
     let emp = Employee {
@@ -114,32 +118,34 @@ async fn crud_full_lifecycle() {
     assert_eq!(all.len(), 2);
 
     // FILTER
-    let active_emps = Employee::filter(
-        EmployeeTable::active.eq(true),
-        &db,
-    ).await.unwrap();
+    let active_emps = Employee::filter(EmployeeTable::active.eq(true), &db)
+        .await
+        .unwrap();
     assert_eq!(active_emps.len(), 1);
     assert_eq!(active_emps[0].name, "Alice Updated");
 
-    let age_filter = Employee::filter(
-        EmployeeTable::age.is_null(),
-        &db,
-    ).await.unwrap();
+    let age_filter = Employee::filter(EmployeeTable::age.is_null(), &db)
+        .await
+        .unwrap();
     assert_eq!(age_filter.len(), 1);
     assert_eq!(age_filter[0].name, "Bob");
 
     // DELETE
-    let bob = Employee::filter(
-        EmployeeTable::name.eq("Bob"),
-        &db,
-    ).await.unwrap().into_iter().next().unwrap();
+    let bob = Employee::filter(EmployeeTable::name.eq("Bob"), &db)
+        .await
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap();
     bob.delete(&db).await.unwrap();
 
     let remaining = Employee::all(&db).await.unwrap();
     assert_eq!(remaining.len(), 1);
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![])
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -156,8 +162,12 @@ async fn crud_with_transaction() {
             active BOOLEAN NOT NULL DEFAULT true
         )",
         vec![],
-    ).await.unwrap();
-    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
+    )
+    .await
+    .unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![])
+        .await
+        .unwrap();
 
     // Transaction + commit
     let tx = db.begin().await.unwrap();
@@ -172,10 +182,9 @@ async fn crud_with_transaction() {
     tx.commit().await.unwrap();
 
     // Verify visible after commit
-    let found = Employee::filter(
-        EmployeeTable::name.eq("TxUser"),
-        &db,
-    ).await.unwrap();
+    let found = Employee::filter(EmployeeTable::name.eq("TxUser"), &db)
+        .await
+        .unwrap();
     assert_eq!(found.len(), 1);
 
     // Transaction + rollback
@@ -190,14 +199,15 @@ async fn crud_with_transaction() {
     tx2.rollback().await.unwrap();
 
     // Verify NOT visible after rollback
-    let found2 = Employee::filter(
-        EmployeeTable::name.eq("RollbackUser"),
-        &db,
-    ).await.unwrap();
+    let found2 = Employee::filter(EmployeeTable::name.eq("RollbackUser"), &db)
+        .await
+        .unwrap();
     assert_eq!(found2.len(), 0);
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![])
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -211,8 +221,12 @@ async fn crud_append_only_no_pk() {
             timestamp TIMESTAMPTZ NOT NULL
         )",
         vec![],
-    ).await.unwrap();
-    db.execute_raw("DELETE FROM floz_test_append_log", vec![]).await.unwrap();
+    )
+    .await
+    .unwrap();
+    db.execute_raw("DELETE FROM floz_test_append_log", vec![])
+        .await
+        .unwrap();
 
     // CREATE (no PK model)
     let log = AppendLog {
@@ -228,16 +242,17 @@ async fn crud_append_only_no_pk() {
     assert_eq!(all.len(), 1);
 
     // FILTER
-    let logs = AppendLog::filter(
-        AppendLogTable::event.eq("user_login"),
-        &db,
-    ).await.unwrap();
+    let logs = AppendLog::filter(AppendLogTable::event.eq("user_login"), &db)
+        .await
+        .unwrap();
     assert_eq!(logs.len(), 1);
 
     // Note: no get(), find(), save(), delete() — no primary key!
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS floz_test_append_log", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_append_log", vec![])
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -254,8 +269,12 @@ async fn save_only_updates_dirty_fields() {
             active BOOLEAN NOT NULL DEFAULT true
         )",
         vec![],
-    ).await.unwrap();
-    db.execute_raw("DELETE FROM floz_test_employees", vec![]).await.unwrap();
+    )
+    .await
+    .unwrap();
+    db.execute_raw("DELETE FROM floz_test_employees", vec![])
+        .await
+        .unwrap();
 
     let emp = Employee {
         name: "DirtyTest".to_string(),
@@ -279,5 +298,7 @@ async fn save_only_updates_dirty_fields() {
     assert!(refreshed.active); // unchanged
 
     // Cleanup
-    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![]).await.unwrap();
+    db.execute_raw("DROP TABLE IF EXISTS floz_test_employees", vec![])
+        .await
+        .unwrap();
 }

@@ -15,9 +15,9 @@ use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
 use tokio::sync::Mutex;
 
-use crate::error::FlozError;
 use super::placeholder::replace_pg_placeholders;
 use super::tx::{Tx, TxInner};
+use crate::error::FlozError;
 
 /// The inner pool enum — one variant per enabled backend.
 #[derive(Debug, Clone)]
